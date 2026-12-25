@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>Redline Upgrade</title>
+  <style>
+    :root { --ink:#f8fafc; --lime:#c7ff2f; --panel:#11151d; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#090b10; color:var(--ink); font-family:Arial Black,Impact,sans-serif; }
+    button { font:inherit; color:inherit; }
+    #app { position:relative; width:100%; height:100%; }
+    canvas { position:absolute; inset:0; width:100%; height:100%; }
+    .hud { position:absolute; inset:0; pointer-events:none; padding:max(18px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left)); }
+    .top { display:flex; align-items:flex-start; justify-content:space-between; }
+    .brand { font-size:clamp(14px,2vw,21px); letter-spacing:-1px; text-transform:uppercase; transform:skew(-8deg); }
+    .brand b { color:var(--lime); }
+    .money { background:#11151ddc; border:2px solid #303846; border-radius:10px; padding:8px 12px; font-size:clamp(13px,2vw,18px); transform:skew(-5deg); }
+    .money span { color:#ffc928; }
+    .stats { position:absolute; left:20px; bottom:28px; display:grid; gap:5px; width:min(210px,32vw); }
+    .stat { display:flex; align-items:center; gap:7px; font-size:10px; letter-spacing:1px; color:#b9c0cc; }
+    .bar { flex:1; height:7px; background:#242936; border-radius:99px; overflow:hidden; }
+    .bar i { display:block; height:100%; width:20%; background:var(--lime); border-radius:99px; transition:width .25s; }
+    .racebar { position:absolute; left:50%; top:18px; transform:translateX(-50%); width:min(320px,38vw); }
+    .racebar .track { height:5px; background:#343947; border-radius:99px; position:relative; }
+    .racebar .fill { height:100%; width:0%; background:var(--lime); border-radius:99px; }
+    .racebar .marker { position:absolute; top:-3px; left:0; width:11px; height:11px; border-radius:50%; background:#fff; box-shadow:0 0 12px #fff; transform:translateX(-50%); }
+    .racebar label { display:block; text-align:center; margin-top:8px; font-size:10px; letter-spacing:2px; color:#cbd2dd; }
+    #overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:linear-gradient(90deg,#090b10dd 0%,#090b1088 58%,transparent); z-index:10; }
+    #overlay.hidden { display:none; }
+    .panel { width:min(480px,calc(100% - 36px)); margin-right:min(22vw,260px); }
+    .eyebrow { color:var(--lime); font-size:12px; letter-spacing:4px; margin-bottom:8px; }
+    h1 { margin:0 0 12px; font-size:clamp(46px,8vw,92px); line-height:.82; letter-spacing:-5px; text-transform:uppercase; transform:skew(-5deg); }
+    h1 em { display:block; color:var(--lime); font-style:normal; }
+    .tagline { max-width:390px; font-family:Arial,sans-serif; font-weight:700; color:#adb5c2; line-height:1.5; margin:18px 0 22px; }
+    .cta { pointer-events:auto; border:0; background:var(--lime); color:#111; border-radius:8px; height:52px; padding:0 26px; cursor:pointer; letter-spacing:1px; box-shadow:0 8px 30px #c7ff2f22; }
+    .cta:active { transform:translateY(2px); }
+    #shop { position:absolute; right:20px; top:76px; bottom:20px; width:280px; z-index:12; background:#11151df2; border:2px solid #303846; border-radius:14px; padding:16px; transform:translateX(calc(100% + 30px)); transition:.28s ease; pointer-events:auto; }
+    #shop.open { transform:translateX(0); }
+    #shop h2 { margin:0 0 12px; font-size:20px; text-transform:uppercase; }
+    .upgrade { display:grid; grid-template-columns:44px 1fr auto; align-items:center; gap:9px; width:100%; height:66px; background:#1a1f29; border:1px solid #343b49; border-radius:9px; margin-bottom:8px; padding:8px; text-align:left; cursor:pointer; }
+    .upgrade:disabled { opacity:.38; cursor:not-allowed; }
+    .upgrade .icon { width:44px; height:44px; display:grid; place-items:center; background:#252b38; border-radius:7px; font-size:21px; }
+    .upgrade b { display:block; font-size:12px; }
+    .upgrade small { color:#8f98a8; font-family:Arial,sans-serif; }
+    .upgrade .cost { color:#ffc928; font-size:11px; }
+    #shopBtn { position:absolute; right:20px; bottom:22px; z-index:13; pointer-events:auto; width:54px; height:54px; border-radius:50%; border:2px solid #3a424f; background:#151922; font-size:23px; cursor:pointer; }
+    #shopBtn.locked { background:var(--lime); color:#111; }
+    .toast { position:absolute; left:50%; top:90px; transform:translate(-50%,-20px); background:#f8fafc; color:#111; border-radius:7px; padding:10px 14px; font-size:12px; opacity:0; transition:.25s; z-index:20; }
+    .toast.show { opacity:1; transform:translate(-50%,0); }
+    .controls { display:none; position:absolute; inset:auto 16px max(16px,env(safe-area-inset-bottom)); z-index:8; justify-content:space-between; pointer-events:none; }
+    .controls div { display:flex; gap:10px; }
+    .control { width:64px; height:64px; border:2px solid #ffffff55; border-radius:50%; background:#11151d99; pointer-events:auto; font-size:20px; }
+    .control.pressed { background:var(--lime); color:#111; }
+    @media (pointer:coarse), (max-width:700px) { .controls { display:flex; } .stats { bottom:94px; } #shopBtn { bottom:92px; } #shop { top:70px; bottom:92px; width:min(280px,calc(100% - 32px)); } .panel { margin-right:0; align-self:flex-end; margin-bottom:24%; } #overlay { background:linear-gradient(0deg,#090b10dd 0%,#090b1088 65%,transparent); } .racebar { top:62px; } }
+  </style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="top"><div class="brand">REDLINE <b>UPGRADE</b></div><div class="money"><span>●</span> <b id="cash">450</b></div></div>
+    <div class="racebar"><div class="track"><div class="fill" id="progress"></div><div class="marker" id="marker"></div></div><label id="lapText">QUALIFYING 01 / 03</label></div>
+    <div class="stats"><div class="stat">TOP SPEED <div class="bar"><i id="speedBar"></i></div></div><div class="stat">ACCELERATION <div class="bar"><i id="accelBar"></i></div></div><div class="stat">HANDLING <div class="bar"><i id="handleBar"></i></div></div></div>
+  </div>
+  <div id="overlay">
+    <div class="panel"><div class="eyebrow">NIGHT CIRCUIT // 01</div><h1>BUILD.<em>RACE.</em></h1><p class="tagline">Win races. Earn credits. Upgrade every part. Your car is the only way forward.</p><button class="cta" id="startBtn">START ENGINE</button></div>
+  </div>
+  <aside id="shop"><h2>Garage</h2>
+    <button class="upgrade" data-part="speed"><div class="icon">➤</div><div><b>TOP SPEED</b><small>LV <span>1</span></small></div><div class="cost">$<b>250</b></div></button>
+    <button class="upgrade" data-part="accel"><div class="icon">⚡</div><div><b>ACCELERATION</b><small>LV <span>1</span></small></div><div class="cost">$<b>200</b></div></button>
+    <button class="upgrade" data-part="handle"><div class="icon">⌁</div><div><b>HANDLING</b><small>LV <span>1</span></small></div><div class="cost">$<b>180</b></div></button>
+  </aside>
+  <button id="shopBtn">⚙</button><div class="toast" id="toast">UPGRADE INSTALLED</div>
+  <div class="controls"><div><button class="control" data-key="ArrowLeft">◀</button><button class="control" data-key="ArrowRight">▶</button></div><div><button class="control" data-key="ArrowDown">▼</button><button class="control" data-key="ArrowUp">▲</button></div></div>
+</div>
+<script>
+(() => {
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+let W,H,dpr;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)} addEventListener('resize',resize);resize();
+const saved=JSON.parse(localStorage.getItem('redlineSave')||'null');
+const state={cash:saved?.cash??450,speed:saved?.speed??1,accel:saved?.accel??1,handle:saved?.handle??1,started:false,shop:false,race:true,lap:1,distance:0,won:false};
+const keys={};let last=performance.now(),roadOffset=0;
+const car={x:0,y:0,v:0,lean:0};
+function updateHUD(){document.getElementById('cash').textContent=state.cash;for(const p of ['speed','accel','handle']){const el=document.querySelector(`[data-part="${p}"]`);el.querySelector('small span').textContent=state[p];const base={speed:250,accel:200,handle:180}[p];el.querySelector('.cost b').textContent=base+state[p]*100;el.disabled=state.cash<base+state[p]*100||state[p]>=5;}document.getElementById('speedBar').style.width=(20+state.speed*16)+'%';document.getElementById('accelBar').style.width=(20+state.accel*16)+'%';document.getElementById('handleBar').style.width=(20+state.handle*16)+'%';}
+function save(){localStorage.setItem('redlineSave',JSON.stringify({cash:state.cash,speed:state.speed,accel:state.accel,handle:state.handle}))}
+updateHUD();
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1400)}
+document.getElementById('startBtn').onclick=()=>{state.started=true;document.getElementById('overlay').classList.add('hidden');car.y=H*.72;car.x=W*.5};
+document.getElementById('shopBtn').onclick=()=>{if(!state.started)return;state.shop=!state.shop;document.getElementById('shop').classList.toggle('open',state.shop);document.getElementById('shopBtn').classList.remove('locked')};
+document.querySelectorAll('.upgrade').forEach(btn=>btn.onclick=()=>{const p=btn.dataset.part;const cost=({speed:250,accel:200,handle:180}[p])+state[p]*100;if(state.cash>=cost&&state[p]<5){state.cash-=cost;state[p]++;save();updateHUD();toast('UPGRADE INSTALLED');}});
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.startsWith('Arrow'))e.preventGameDefault?.()});addEventListener('keyup',e=>keys[e.key]=false);
+document.querySelectorAll('.control').forEach(b=>{const key=b.dataset.key;const down=e=>{e.preventDefault();keys[key]=true;b.classList.add('pressed')};const up=e=>{e.preventDefault();keys[key]=false;b.classList.remove('pressed')};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)});
+function roadAt(y){const t=(y+roadOffset)/(H+280);return Math.sin(t*3.2)*W*.055+Math.sin(t*7)*W*.018}
+function drawRoad(){const horizon=H*.18,roadW= Math.min(W*.72,H*.72);ctx.fillStyle='#111722';ctx.fillRect(0,0,W,H);ctx.fillStyle='#0d121b';for(let y=0;y<H;y+=32){const shade=Math.floor(13+(y/H)*8);ctx.fillStyle=`rgb(${shade},${shade+5},${shade+12})`;ctx.fillRect(0,y,W,16)}
+  // roadside glow
+for (let i=0;i<18;i++){const y=((i*130+roadOffset*.45)%H)-120;const cur=Math.max(0,1-Math.abs(y-H*.5)/H);ctx.fillStyle=i%2?'#b6c0c9':'#c7ff2f';ctx.fillRect(roadAt(y)-roadW*.58-W*.02,y,8,28);ctx.fillRect(roadAt(y)+roadW*.58+W*.02,y,8,28)}
+  ctx.beginPath();ctx.moveTo(W/2-roadW*.5,H);ctx.lineTo(W/2-roadW*.34,horizon);ctx.lineTo(W/2+roadW*.34,horizon);ctx.lineTo(W/2+roadW*.5,H);ctx.closePath();ctx.fillStyle='#3a404a';ctx.fill();
+  ctx.save();ctx.beginPath();ctx.moveTo(W/2-roadW*.5,H);ctx.lineTo(W/2-roadW*.34,horizon);ctx.lineTo(W/2+roadW*.34,horizon);ctx.lineTo(W/2+roadW*.5,H);ctx.clip();ctx.fillStyle='#242a33';ctx.fillRect(0,0,W,H);
+  for(let y=((roadOffset%70)-70);y<H+70;y+=70){ctx.fillStyle=y%140<70?'rgba(255,255,255,.12)':'rgba(255,255,255,.03';ctx.fillRect(0,y,W,34)}
+  ctx.restore();
+  ctx.strokeStyle='#eef3f8';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(W/2-roadW*.5,H);ctx.lineTo(W/2-roadW*.34,horizon);ctx.stroke();ctx.beginPath();ctx.moveTo(W/2+roadW*.5,H);ctx.lineTo(W/2+roadW*.34,horizon);ctx.stroke();
+  ctx.strokeStyle='#c7ff2f';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(W/2-roadW*.42,H);ctx.lineTo(W/2-roadW*.28,horizon);ctx.stroke();ctx.beginPath();ctx.moveTo(W/2+roadW*.42,H);ctx.lineTo(W/2+roadW*.28,horizon);ctx.stroke();
+}
+function drawCar(x,y,scale=1,enemy=false){ctx.save();ctx.translate(x,y);ctx.rotate(car.lean*.04*scale);ctx.scale(scale,scale);ctx.fillStyle='#0006';ctx.beginPath();ctx.ellipse(0,34,38,12,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=enemy?'#ff4f45':'#d9ff36';ctx.beginPath();ctx.roundRect(-31,-48,62,96,14);ctx.fill();ctx.fillStyle=enemy?'#75251f':'#151a12';ctx.beginPath();ctx.roundRect(-22,-32,44,58,10);ctx.fill();ctx.fillStyle='#86a0b0';ctx.beginPath();ctx.moveTo(-18,-24);ctx.lineTo(18,-24);ctx.lineTo(14,-4);ctx.lineTo(-14,-4);ctx.closePath();ctx.fill();ctx.fillStyle='#080a0d';ctx.fillRect(-36,-30,8,32);ctx.fillRect(28,-30,8,32);ctx.fillRect(-36,25,8,28);ctx.fillRect(28,25,8,28);ctx.fillStyle='#fff';ctx.fillRect(-21,-43,10,5);ctx.fillRect(11,-43,10,5);ctx.fillStyle='#ee2c32';ctx.fillRect(-21,43,10,5);ctx.fillRect(11,43,10,5);ctx.restore()}
+const enemies=[{lane:-.28,y:.3,speed:.7},{lane:.28,y:-.15,speed:.55},{lane:.05,y:-.55,speed:.65}];
+function update(dt){if(!state.started||state.shop)return;const top=155+state.speed*38,acc=.15+state.accel*.07;if(keys.ArrowUp||keys.w)car.v+=acc*dt;else car.v-=.11*dt;if(keys.ArrowDown||keys.s)car.v-=.22*dt;car.v=Math.max(0,Math.min(top,car.v));const steer=(1+state.handle*.18)*dt*(car.v/top+.25);if(keys.ArrowLeft||keys.a)car.x-=steer*240;if(keys.ArrowRight||keys.d)car.x+=steer*240;car.lean+=( (keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0)-car.lean)*.12;const roadLimit=W*.34;car.x=Math.max(W*.5-roadLimit,Math.min(W*.5+roadLimit,car.x));roadOffset+=car.v*dt*1.5;state.distance+=car.v*dt*.012;const p=Math.min(100,state.distance/12*100);document.getElementById('progress').style.width=p+'%';document.getElementById('marker').style.left=p+'%';if(p>=100){state.distance=0;state.cash+=220+state.lap*80;state.lap++;save();updateHUD();toast('RACE WON  +'+(220+(state.lap-1)*80));document.getElementById('lapText').textContent=`QUALIFYING 0${Math.min(state.lap,3)} / 03`;}}
+function frame(now){const dt=Math.min((now-last)/16.67,2);last=now;update(dt);drawRoad();if(!state.started){car.x=W*.5;car.y=H*.72}drawCar(car.x||W*.5,car.y||H*.72,Math.min(1,W/900));for(const e of enemies){e.y+=.0012*dt*(car.v/100+e.speed);if(e.y>1.25)e.y=-.25-Math.random()*.5;const y=e.y*H;const road=Math.min(W*.27,H*.28);const x=W*.5+e.lane*road;drawCar(x,y,.72,true)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
